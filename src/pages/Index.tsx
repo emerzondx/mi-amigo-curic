@@ -245,7 +245,7 @@ const Index = () => {
                   <div className="text-muted-foreground text-sm space-y-1 mt-1">
                     <p>Lunes a Viernes: 9:00 - 13:00 / 14:30 - 18:00</p>
                     <p>Sábados: 10:00 - 14:00</p>
-                    <p>Domingos y Festivos: Cerrado</p>
+                    <p>Domingos y Festivos: 10:00 - 17:00</p>
                   </div>
                 </div>
               </div>
