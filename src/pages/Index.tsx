@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { DogCard } from "@/components/DogCard";
 import { Button } from "@/components/ui/button";
-import { Heart, Sparkles, Shield, LogIn, Instagram, Facebook, MessageCircle } from "lucide-react";
+import { Heart, Sparkles, Shield, LogIn, Instagram, Facebook, MessageCircle, Clock } from "lucide-react";
 import { Link } from "react-router-dom";
 import heroBanner from "@/assets/hero-banner.jpg";
 import { AdoptionInfoModal } from "@/components/AdoptionInfoModal";
@@ -236,6 +236,17 @@ const Index = () => {
                   >
                     +56 9 3920 0250
                   </a>
+                </div>
+                <div>
+                  <p className="text-foreground font-semibold flex items-center gap-2">
+                    <Clock className="h-4 w-4" />
+                    Horarios de Visita:
+                  </p>
+                  <div className="text-muted-foreground text-sm space-y-1 mt-1">
+                    <p>Lunes a Viernes: 9:00 - 13:00 / 14:30 - 18:00</p>
+                    <p>Sábados: 10:00 - 14:00</p>
+                    <p>Domingos y Festivos: Cerrado</p>
+                  </div>
                 </div>
               </div>
             </div>
