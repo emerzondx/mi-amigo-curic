@@ -86,8 +86,9 @@ const Auth = () => {
     if (!validateLogin()) return;
     
     setLoading(true);
-    await signIn(loginEmail, loginPassword);
+    const { error } = await signIn(loginEmail, loginPassword);
     setLoading(false);
+    if (!error && next !== "/") navigate(next, { replace: true });
   };
 
   const handleSignup = async (e: React.FormEvent) => {
@@ -95,8 +96,9 @@ const Auth = () => {
     if (!validateSignup()) return;
     
     setLoading(true);
-    await signUp(signupEmail, signupPassword);
+    const { error } = await signUp(signupEmail, signupPassword, next);
     setLoading(false);
+    if (!error && next !== "/") navigate(next, { replace: true });
   };
 
   return (
