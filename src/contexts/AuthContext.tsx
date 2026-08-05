@@ -92,8 +92,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { error: null };
   };
 
-  const signUp = async (email: string, password: string) => {
-    const redirectUrl = `${window.location.origin}/`;
+  const signUp = async (email: string, password: string, redirectPath?: string) => {
+    const safePath = redirectPath && redirectPath.startsWith("/") && !redirectPath.startsWith("//") ? redirectPath : "/";
+    const redirectUrl = `${window.location.origin}${safePath}`;
 
     const { error } = await supabase.auth.signUp({
       email,
