@@ -6,15 +6,21 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Heart } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { z } from "zod";
 
 const emailSchema = z.string().email("Email inválido");
 const passwordSchema = z.string().min(6, "La contraseña debe tener al menos 6 caracteres");
 
+// Only allow same-origin relative paths as a post-login redirect target.
+const safePath = (value: string | null) =>
+  value && value.startsWith("/") && !value.startsWith("//") ? value : "/";
+
 const Auth = () => {
   const { signIn, signUp, user } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const next = safePath(searchParams.get("next"));
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [signupEmail, setSignupEmail] = useState("");
@@ -24,9 +30,10 @@ const Auth = () => {
 
   // Redirect if already logged in
   if (user) {
-    navigate("/");
+    navigate(next);
     return null;
   }
+
 
   const validateLogin = () => {
     const newErrors: { [key: string]: string } = {};
@@ -79,8 +86,9 @@ const Auth = () => {
     if (!validateLogin()) return;
     
     setLoading(true);
-    await signIn(loginEmail, loginPassword);
+    const { error } = await signIn(loginEmail, loginPassword);
     setLoading(false);
+    if (!error && next !== "/") navigate(next, { replace: true });
   };
 
   const handleSignup = async (e: React.FormEvent) => {
@@ -88,8 +96,9 @@ const Auth = () => {
     if (!validateSignup()) return;
     
     setLoading(true);
-    await signUp(signupEmail, signupPassword);
+    const { error } = await signUp(signupEmail, signupPassword, next);
     setLoading(false);
+    if (!error && next !== "/") navigate(next, { replace: true });
   };
 
   return (

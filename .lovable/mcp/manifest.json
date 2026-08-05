@@ -1,0 +1,227 @@
+{
+  "version": 1,
+  "sdk_version": "0.26.1",
+  "path": "/functions/v1/mcp",
+  "auth": {
+    "type": "oauth",
+    "issuer": "https://hhtjzwmgtjlkjccjvthx.supabase.co/auth/v1",
+    "accepted_audiences": [
+      "authenticated"
+    ]
+  },
+  "mcp": {
+    "server": {
+      "name": "mi-amigo-curico",
+      "version": "0.1.0",
+      "title": "Mi Amigo Curicó"
+    },
+    "tools": [
+      {
+        "name": "list_dogs",
+        "title": "Listar perritos",
+        "description": "List dogs in the shelter, optionally filtered by adoption status or a name/breed search.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "description": "Filter by status, e.g. 'disponible' or 'adoptado'."
+            },
+            "search": {
+              "type": "string",
+              "description": "Text to match against name or breed."
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25,
+              "description": "Maximum number of dogs to return."
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "get_dog",
+        "title": "Ver perrito",
+        "description": "Get one dog's full profile, including its photo gallery, by dog id.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "dog_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The dog's id."
+            }
+          },
+          "required": [
+            "dog_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "create_dog",
+        "title": "Agregar perrito",
+        "description": "Add a new dog to the shelter listing. Requires an administrator account.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "Dog's name."
+            },
+            "breed": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "Breed or mix."
+            },
+            "age": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 50,
+              "description": "Age, e.g. '2 años'."
+            },
+            "gender": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20,
+              "description": "Gender, e.g. 'macho' or 'hembra'."
+            },
+            "size": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 30,
+              "description": "Size, e.g. 'pequeño', 'mediano', 'grande'."
+            },
+            "story": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000,
+              "description": "The dog's story."
+            },
+            "personality": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 50
+              },
+              "default": [],
+              "description": "Personality traits."
+            },
+            "status": {
+              "type": "string",
+              "maxLength": 30,
+              "default": "disponible",
+              "description": "Adoption status."
+            }
+          },
+          "required": [
+            "name",
+            "breed",
+            "age",
+            "gender",
+            "size",
+            "story"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "update_dog",
+        "title": "Actualizar perrito",
+        "description": "Update fields of an existing dog, such as its adoption status. Requires an administrator account.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "dog_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The dog's id."
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "breed": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "age": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 50
+            },
+            "gender": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20
+            },
+            "size": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 30
+            },
+            "story": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000
+            },
+            "personality": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 50
+              }
+            },
+            "status": {
+              "type": "string",
+              "maxLength": 30,
+              "description": "Adoption status, e.g. 'disponible' or 'adoptado'."
+            }
+          },
+          "required": [
+            "dog_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      }
+    ]
+  }
+}
