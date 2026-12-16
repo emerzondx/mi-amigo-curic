@@ -1,108 +1,38 @@
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/contexts/auth-context";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { useLocation, useSearchParams } from "react-router-dom";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { DogCardSkeleton } from "@/components/DogCardSkeleton";
+import { fetchDogPage } from "@/lib/dog-queries";
+import { ageFilters } from "@/lib/adoption";
 import { DogCard } from "@/components/DogCard";
 import { Button } from "@/components/ui/button";
-import { Heart, Sparkles, Shield, LogIn, Instagram, Facebook, MessageCircle, Clock } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Heart, Sparkles } from "lucide-react";
 import heroBanner from "@/assets/hero-banner.jpg";
 import { AdoptionInfoModal } from "@/components/AdoptionInfoModal";
 
-interface Dog {
-  id: string;
-  name: string;
-  breed: string;
-  age: string;
-  gender: string;
-  size: string;
-  personality: string[];
-  story: string;
-  image: string;
-}
-
 const Index = () => {
-  const { isAdmin } = useAuth();
-  const [dogs, setDogs] = useState<Dog[]>([]);
-  const [loading, setLoading] = useState(true);
   const [adoptionModalOpen, setAdoptionModalOpen] = useState(false);
-
+  const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const filters = { search: params.get("search") || "", size: params.get("size") || "", age: params.get("age") || "", gender: params.get("gender") || "" };
+  const updateFilter = (key: string, value: string) => setParams((previous) => {
+    const next = new URLSearchParams(previous);
+    if (value) next.set(key, value); else next.delete(key);
+    return next;
+  }, { replace: true });
+  const { data, isPending: loading, isError, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
+    queryKey: ["dogs", filters], initialPageParam: 0,
+    queryFn: ({ pageParam }) => fetchDogPage(filters, pageParam),
+    getNextPageParam: (last, pages) => last.length ? pages.reduce((sum, page) => sum + page.length, 0) : undefined,
+  });
+  const dogs = data?.pages.flat() || [];
   useEffect(() => {
-    fetchDogs();
-  }, []);
-
-  const fetchDogs = async () => {
-    try {
-      const { data: dogsData, error: dogsError } = await supabase
-        .from("dogs")
-        .select("*")
-        .eq("status", "available")
-        .order("created_at", { ascending: false });
-
-      if (dogsError) throw dogsError;
-
-      const dogsWithImages = await Promise.all(
-        (dogsData || []).map(async (dog) => {
-          const { data: imageData } = await supabase
-            .from("dog_images")
-            .select("image_url")
-            .eq("dog_id", dog.id)
-            .order("display_order")
-            .limit(1)
-            .single();
-
-          return {
-            id: dog.id,
-            name: dog.name,
-            breed: dog.breed,
-            age: dog.age,
-            gender: dog.gender,
-            size: dog.size,
-            personality: dog.personality,
-            story: dog.story,
-            image: imageData?.image_url || "",
-          };
-        })
-      );
-
-      setDogs(dogsWithImages);
-    } catch (error) {
-      console.error("Error fetching dogs:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
+    if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: "smooth" });
+  }, [location.hash]);
   return (
     <div className="min-h-screen bg-background">
-      {/* Floating WhatsApp Button */}
-      <a
-        href="https://wa.me/56939200250"
-        target="_blank"
-        rel="noopener noreferrer"
-        className="fixed bottom-6 right-6 z-50 bg-green-500 hover:bg-green-600 text-white p-4 rounded-full shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-110"
-        aria-label="Contactar por WhatsApp"
-      >
-        <MessageCircle className="h-6 w-6" />
-      </a>
-      {/* Header with Admin Login */}
-      <header className="fixed top-0 right-0 z-50 p-4">
-        {isAdmin ? (
-          <Button variant="outline" size="sm" asChild>
-            <Link to="/admin">
-              <Shield className="mr-2 h-4 w-4" />
-              Panel Admin
-            </Link>
-          </Button>
-        ) : (
-          <Button variant="outline" size="sm" asChild>
-            <Link to="/auth">
-              <LogIn className="mr-2 h-4 w-4" />
-              Iniciar Sesión
-            </Link>
-          </Button>
-        )}
-      </header>
-
       {/* Hero Section */}
       <section className="relative overflow-hidden">
         <div className="absolute inset-0 bg-[var(--gradient-hero)]" />
@@ -144,7 +74,7 @@ const Index = () => {
       </section>
 
       {/* Dogs Grid Section */}
-      <section id="perros-section" className="py-16 md:py-24">
+      <section id="perros-section" className="scroll-mt-36 py-16 md:py-24">
         <div className="container mx-auto px-4">
           <div className="text-center mb-12 animate-fade-in">
             <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-4">
@@ -155,29 +85,34 @@ const Index = () => {
             </p>
           </div>
 
+          <div className="mx-auto mb-8 max-w-7xl rounded-lg border border-border bg-card p-5">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div><Label htmlFor="dog-search">Buscar por nombre</Label><Input id="dog-search" placeholder="¿A quién buscas?" value={filters.search} onChange={(e) => updateFilter("search", e.target.value)} /></div>
+              <div><Label htmlFor="dog-size">Tamaño</Label><select id="dog-size" className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={filters.size} onChange={(e) => updateFilter("size", e.target.value)}><option value="">Todos los tamaños</option>{["Pequeño", "Mediano", "Grande"].map((size) => <option key={size}>{size}</option>)}</select></div>
+              <div><Label htmlFor="dog-age">Edad</Label><select id="dog-age" className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={filters.age} onChange={(e) => updateFilter("age", e.target.value)}><option value="">Todas las edades</option>{ageFilters.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}</select></div>
+              <div><Label htmlFor="dog-gender">Género</Label><select id="dog-gender" className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={filters.gender} onChange={(e) => updateFilter("gender", e.target.value)}><option value="">Todos</option><option>Macho</option><option>Hembra</option></select></div>
+            </div>
+            {Object.values(filters).some(Boolean) && <Button className="mt-3" variant="ghost" onClick={() => setParams((previous) => { const next = new URLSearchParams(previous); ["search", "size", "age", "gender"].forEach((key) => next.delete(key)); return next; })}>Limpiar filtros</Button>}
+          </div>
           {loading ? (
-            <div className="text-center py-12">
-              <p className="text-muted-foreground">Cargando perritos...</p>
-            </div>
+            <div role="status" aria-label="Cargando perritos" className="grid gap-8 md:grid-cols-2 lg:grid-cols-3"><span className="sr-only">Cargando perritos...</span>{Array.from({ length: 3 }, (_, i) => <DogCardSkeleton key={i} />)}</div>
+          ) : isError ? (
+            <div role="alert" className="py-12 text-center"><p>No pudimos cargar los perritos. Inténtalo nuevamente.</p><Button className="mt-4" onClick={() => refetch()}>Reintentar</Button></div>
           ) : dogs.length === 0 ? (
-            <div className="text-center py-12">
-              <p className="text-muted-foreground">
-                No hay perritos disponibles para adopción en este momento
-              </p>
-            </div>
+            <p role="status" className="py-12 text-center text-muted-foreground">{Object.values(filters).some(Boolean) ? "No encontramos perritos con estos filtros. Prueba otra búsqueda." : "No hay perritos disponibles para adopción en este momento"}</p>
           ) : (
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 max-w-7xl mx-auto">
-              {dogs.map((dog, index) => (
-                <div
-                  key={dog.id}
-                  className="animate-slide-up"
-                  style={{ animationDelay: `${index * 0.15}s` }}
-                >
-                  <DogCard dog={dog} />
-                </div>
-              ))}
-            </div>
+            <><p className="mb-4 text-sm text-muted-foreground" role="status">{dogs.length} perritos encontrados</p><div className="mx-auto grid max-w-7xl gap-8 md:grid-cols-2 lg:grid-cols-3">{dogs.map((dog) => <DogCard key={dog.id} dog={dog} />)}</div>{hasNextPage && <div className="mt-8 text-center"><Button variant="outline" disabled={isFetchingNextPage} onClick={() => fetchNextPage()}>{isFetchingNextPage ? "Cargando..." : "Ver más perritos"}</Button></div>}</>
           )}
+        </div>
+      </section>
+
+      <section id="requisitos" className="scroll-mt-36 bg-card py-16 md:py-20">
+        <div className="container px-4"><div className="mx-auto mb-10 max-w-2xl text-center"><p className="mb-2 font-semibold text-primary">Un hogar para toda la vida</p><h2 className="mb-4 text-3xl font-bold md:text-4xl">¿Cómo adoptar?</h2><p className="text-muted-foreground">El equipo del refugio te acompañará en cada paso. Confirma directamente los requisitos y la disponibilidad antes de tu visita.</p></div>
+          <ol className="mx-auto grid max-w-6xl gap-6 md:grid-cols-3">{[
+            ["Conoce y elige", "Explora las historias y personalidades. Busca un compañero que se adapte a tu hogar y tu estilo de vida."],
+            ["Conversa con el equipo", "Consulta por WhatsApp los requisitos, la documentación y cómo coordinar una visita para conocerlo."],
+            ["Prepara su bienvenida", "Acuerda con el refugio los próximos pasos y prepara un hogar seguro, con tiempo y cuidados para tu nuevo amigo."],
+          ].map(([title, description], i) => <li key={title} className="rounded-lg border border-border bg-background p-6"><span className="mb-5 inline-flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 font-bold text-primary">{i + 1}</span><h3 className="mb-3 text-xl font-bold">{title}</h3><p className="leading-relaxed text-muted-foreground">{description}</p></li>)}</ol>
         </div>
       </section>
 
@@ -208,91 +143,7 @@ const Index = () => {
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="bg-card border-t border-border py-12">
-        <div className="container mx-auto px-4">
-          <div className="grid md:grid-cols-2 gap-8 max-w-6xl mx-auto">
-            {/* Address and Info */}
-            <div className="text-center md:text-left">
-              <h3 className="text-xl font-bold text-foreground mb-4">
-                Refugio Municipal de Curicó
-              </h3>
-              <p className="text-muted-foreground mb-2">
-                Dando amor y hogar a los mejores amigos del hombre
-              </p>
-              <div className="mt-4 space-y-3">
-                <div>
-                  <p className="text-foreground font-semibold">Dirección:</p>
-                  <p className="text-muted-foreground">
-                    Unnamed Road, Curicó<br />
-                    Maule, Chile
-                  </p>
-                </div>
-                <div>
-                  <p className="text-foreground font-semibold">Teléfono:</p>
-                  <a 
-                    href="tel:+56939200250" 
-                    className="text-primary hover:underline"
-                  >
-                    +56 9 3920 0250
-                  </a>
-                </div>
-                <div>
-                  <p className="text-foreground font-semibold flex items-center gap-2">
-                    <Clock className="h-4 w-4" />
-                    Horarios de Visita:
-                  </p>
-                  <div className="text-muted-foreground text-sm space-y-1 mt-1">
-                    <p>Lunes a Viernes: 9:00 - 13:00 / 14:30 - 18:00</p>
-                    <p>Sábados: 10:00 - 14:00</p>
-                    <p>Domingos y Festivos: 10:00 - 17:00</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-            
-            {/* Map */}
-            <div className="rounded-lg overflow-hidden shadow-lg h-64">
-              <iframe
-                src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3260.8747836547743!2d-71.2315135!3d-34.9954843!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x96645766196feb4d%3A0x4e6915a0aff745ee!2sCanil%20municipal!5e0!3m2!1sen!2scl!4v1234567890"
-                width="100%"
-                height="100%"
-                style={{ border: 0 }}
-                allowFullScreen
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
-                title="Ubicación del Refugio Municipal de Curicó"
-              />
-            </div>
-          </div>
-          
-          <div className="text-center mt-8 pt-8 border-t border-border space-y-4">
-            <div className="flex justify-center gap-4">
-              <a
-                href="https://www.facebook.com/MunicipalidadCurico"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-muted-foreground hover:text-primary transition-colors"
-                aria-label="Facebook"
-              >
-                <Facebook className="h-6 w-6" />
-              </a>
-              <a
-                href="https://www.instagram.com/muni.curico/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-muted-foreground hover:text-primary transition-colors"
-                aria-label="Instagram"
-              >
-                <Instagram className="h-6 w-6" />
-              </a>
-            </div>
-            <p className="text-sm text-muted-foreground">
-              © 2024 Refugio Municipal de Curicó. Todos los derechos reservados.
-            </p>
-          </div>
-        </div>
-      </footer>
+
     </div>
   );
 };

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { shelter } from "@/lib/adoption";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./ui/dialog";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -21,24 +22,22 @@ export const AdoptionInfoModal = ({ open, onOpenChange }: AdoptionInfoModalProps
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(false);
-  const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
 
   // Refugio Municipal de Curicó address
-  const shelterAddress = "Carmen 1290, Curicó, Región del Maule, Chile";
-  const shelterCoords = { lat: -34.9826, lng: -71.2394 }; // Approximate coordinates for Curicó
+  const shelterAddress = shelter.address;
+  const shelterCoords = shelter;
 
   const getDirections = () => {
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         (position) => {
           const { latitude, longitude } = position.coords;
-          setUserLocation({ lat: latitude, lng: longitude });
           const mapsUrl = `https://www.google.com/maps/dir/${latitude},${longitude}/${shelterCoords.lat},${shelterCoords.lng}`;
           window.open(mapsUrl, "_blank");
         },
         () => {
           // Fallback to just showing the destination
-          const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(shelterAddress)}`;
+          const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${shelterCoords.lat},${shelterCoords.lng}`;
           window.open(mapsUrl, "_blank");
           toast.info("No se pudo obtener tu ubicación", {
             description: "Se abrirá el mapa con la dirección del refugio",
@@ -46,7 +45,7 @@ export const AdoptionInfoModal = ({ open, onOpenChange }: AdoptionInfoModalProps
         }
       );
     } else {
-      const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(shelterAddress)}`;
+      const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${shelterCoords.lat},${shelterCoords.lng}`;
       window.open(mapsUrl, "_blank");
     }
   };
@@ -139,12 +138,7 @@ export const AdoptionInfoModal = ({ open, onOpenChange }: AdoptionInfoModalProps
               <Phone className="h-5 w-5 text-primary mt-1 flex-shrink-0" />
               <div>
                 <h3 className="font-semibold text-foreground mb-1">Horario de Atención</h3>
-                <p className="text-sm text-muted-foreground">
-                  Lunes a Viernes: 9:00 AM - 5:00 PM
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  Sábados: 10:00 AM - 2:00 PM
-                </p>
+                {shelter.hours.map((hours) => <p key={hours} className="text-sm text-muted-foreground">{hours}</p>)}
               </div>
             </div>
           </div>

@@ -50,43 +50,58 @@ export type Database = {
       dogs: {
         Row: {
           age: string
+          age_months: number | null
           breed: string
           created_at: string | null
+          dewormed: boolean | null
           gender: string
           id: string
+          microchipped: boolean | null
           name: string
           personality: string[]
           size: string
           status: string
+          sterilized: boolean | null
           story: string
           updated_at: string | null
+          vaccinated: boolean | null
         }
         ComputedFields: never
         Insert: {
           age: string
+          age_months?: never
           breed: string
           created_at?: string | null
+          dewormed?: boolean | null
           gender: string
           id?: string
+          microchipped?: boolean | null
           name: string
           personality?: string[]
           size: string
           status?: string
+          sterilized?: boolean | null
           story: string
           updated_at?: string | null
+          vaccinated?: boolean | null
         }
         Update: {
           age?: string
+          age_months?: never
           breed?: string
           created_at?: string | null
+          dewormed?: boolean | null
           gender?: string
           id?: string
+          microchipped?: boolean | null
           name?: string
           personality?: string[]
           size?: string
           status?: string
+          sterilized?: boolean | null
           story?: string
           updated_at?: string | null
+          vaccinated?: boolean | null
         }
         Relationships: []
       }

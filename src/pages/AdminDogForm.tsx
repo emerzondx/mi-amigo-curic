@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { medicalFields, type MedicalStatus } from "@/lib/adoption";
 import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -12,6 +14,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 const AdminDogForm = () => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [medical, setMedical] = useState<MedicalStatus>({ sterilized: null, vaccinated: null, dewormed: null, microchipped: null });
   const { id } = useParams();
   const isEditing = !!id;
 
@@ -45,6 +49,7 @@ const AdminDogForm = () => {
 
       if (dogError) throw dogError;
 
+      setMedical(Object.fromEntries(medicalFields.map(({ key }) => [key, dogData[key]])));
       setName(dogData.name);
       setBreed(dogData.breed);
       setAge(dogData.age);
@@ -113,6 +118,7 @@ const AdminDogForm = () => {
             size,
             story,
             personality: personalityArray,
+            ...medical,
             status,
           })
           .eq("id", id);
@@ -153,6 +159,7 @@ const AdminDogForm = () => {
             size,
             story,
             personality: personalityArray,
+            ...medical,
             status,
           })
           .select()
@@ -184,6 +191,7 @@ const AdminDogForm = () => {
         }
       }
 
+      await queryClient.invalidateQueries({ predicate: (query) => ["dogs", "dog", "related-dogs"].includes(String(query.queryKey[0])) });
       toast.success(isEditing ? "Perrito actualizado exitosamente" : "Perrito agregado exitosamente");
       navigate("/admin/dogs");
     } catch (error) {
@@ -309,6 +317,8 @@ const AdminDogForm = () => {
                   required
                 />
               </div>
+
+              <fieldset className="space-y-4 rounded-lg border border-border p-4"><legend className="px-2 font-semibold">Salud y cuidados</legend><p className="text-sm text-muted-foreground">Confirma únicamente la información verificada. Solo «Confirmado» muestra una insignia pública.</p><div className="grid gap-4 sm:grid-cols-2">{medicalFields.map(({ key, label }) => <div key={key}><Label htmlFor={key}>{label}</Label><select id={key} className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={medical[key] === true ? "yes" : medical[key] === false ? "no" : "unknown"} onChange={(e) => setMedical((previous) => ({ ...previous, [key]: e.target.value === "unknown" ? null : e.target.value === "yes" }))}><option value="unknown">Sin confirmar</option><option value="yes">Confirmado</option><option value="no">No / Pendiente</option></select></div>)}</div></fieldset>
 
               <div className="space-y-2">
                 <Label htmlFor="status">Estado</Label>

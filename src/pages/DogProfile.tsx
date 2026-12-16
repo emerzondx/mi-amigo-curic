@@ -1,64 +1,38 @@
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { DogCard } from "@/components/DogCard";
+import { HealthBadges } from "@/components/HealthBadges";
+import { dogWhatsAppUrl } from "@/lib/adoption";
+import { dogSelection } from "@/lib/dog-queries";
 import { useParams, Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { ImageGallery } from "@/components/ImageGallery";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { ArrowLeft, Heart, Share2, Calendar, Ruler } from "lucide-react";
+import { ArrowLeft, Heart, Share2, Calendar, Ruler, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
-
-interface Dog {
-  id: string;
-  name: string;
-  breed: string;
-  age: string;
-  gender: string;
-  size: string;
-  personality: string[];
-  story: string;
-}
 
 const DogProfile = () => {
   const { id } = useParams();
-  const [dog, setDog] = useState<Dog | null>(null);
-  const [images, setImages] = useState<string[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    if (id) {
-      fetchDogData();
-    }
-  }, [id]);
-
-  const fetchDogData = async () => {
-    try {
-      const { data: dogData, error: dogError } = await supabase
-        .from("dogs")
-        .select("*")
-        .eq("id", id)
-        .eq("status", "available")
-        .single();
-
-      if (dogError) throw dogError;
-
-      const { data: imagesData, error: imagesError } = await supabase
-        .from("dog_images")
-        .select("image_url")
-        .eq("dog_id", id)
-        .order("display_order");
-
-      if (imagesError) throw imagesError;
-
-      setDog(dogData);
-      setImages(imagesData?.map((img) => img.image_url) || []);
-    } catch (error) {
-      console.error("Error fetching dog:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
+  const validId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id || "");
+  const { data: dog, isPending, isError, refetch } = useQuery({
+    queryKey: ["dog", id], enabled: validId,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("dogs").select(dogSelection).eq("id", id!).eq("status", "available").maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+  });
+  const { data: related = [], isError: relatedError, refetch: retryRelated } = useQuery({
+    queryKey: ["related-dogs", id], enabled: !!dog,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("dogs").select(dogSelection).eq("status", "available").neq("id", id!).order("created_at", { ascending: false }).order("id").limit(3);
+      if (error) throw error;
+      return data.map((item) => ({ ...item, image: [...item.dog_images].sort((a, b) => a.display_order - b.display_order)[0]?.image_url || "" }));
+    },
+  });
+  const loading = validId && isPending;
+  const images = dog ? [...dog.dog_images].sort((a, b) => a.display_order - b.display_order).map((image) => image.image_url) : [];
   if (loading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center p-4">
@@ -66,6 +40,8 @@ const DogProfile = () => {
       </div>
     );
   }
+
+  if (isError) return <main className="container py-16 text-center"><p role="alert">No pudimos cargar este perfil.</p><Button onClick={() => refetch()}>Reintentar</Button></main>;
 
   if (!dog) {
     return (
@@ -85,31 +61,19 @@ const DogProfile = () => {
     );
   }
 
-  const handleAdopt = () => {
-    toast.success("¡Gracias por tu interés!", {
-      description: "Por favor, visítanos en el Refugio Municipal de Curicó para conocer a " + dog.name,
-    });
-  };
-
-  const handleShare = () => {
-    if (navigator.share) {
-      navigator.share({
-        title: `Adopta a ${dog.name}`,
-        text: dog.story,
-        url: window.location.href,
-      });
-    } else {
-      navigator.clipboard.writeText(window.location.href);
-      toast.success("Enlace copiado", {
-        description: "El enlace ha sido copiado al portapapeles",
-      });
+  const handleShare = async () => {
+    try {
+      if (navigator.share) await navigator.share({ title: `Adopta a ${dog.name}`, text: dog.story, url: window.location.href });
+      else { await navigator.clipboard.writeText(window.location.href); toast.success("Enlace copiado"); }
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === "AbortError")) toast.error("No pudimos compartir el enlace. Puedes copiarlo desde la barra de direcciones.");
     }
   };
 
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
-      <header className="sticky top-0 z-50 bg-card/95 backdrop-blur border-b border-border">
+      <div className="border-b border-border">
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center justify-between">
             <Button variant="ghost" asChild>
@@ -119,13 +83,13 @@ const DogProfile = () => {
               </Link>
             </Button>
             <div className="flex gap-2">
-              <Button variant="outline" size="icon" onClick={handleShare}>
+              <Button variant="outline" size="icon" aria-label="Compartir perfil" onClick={handleShare}>
                 <Share2 className="h-5 w-5" />
               </Button>
             </div>
           </div>
         </div>
-      </header>
+      </div>
 
       <main className="container mx-auto px-4 py-8 max-w-6xl">
         <div className="grid md:grid-cols-2 gap-8 mb-12">
@@ -182,14 +146,11 @@ const DogProfile = () => {
               </CardContent>
             </Card>
 
-            <Button
-              size="lg"
-              className="w-full text-lg"
-              onClick={handleAdopt}
-            >
-              <Heart className="mr-2 h-5 w-5" />
-              Quiero Adoptarlo
+            <Card className="mb-6"><CardContent className="p-6"><h2 className="mb-4 text-xl font-bold">Salud y cuidados</h2><HealthBadges dog={dog} showUnknown /></CardContent></Card>
+            <Button size="lg" className="h-auto min-h-11 w-full whitespace-normal text-base" asChild>
+              <a href={dogWhatsAppUrl(dog.name)} target="_blank" rel="noopener noreferrer"><MessageCircle className="mr-2 h-5 w-5 shrink-0" />Consultar por WhatsApp sobre {dog.name}</a>
             </Button>
+
           </div>
 
           {/* Image Gallery */}
@@ -219,15 +180,15 @@ const DogProfile = () => {
               Nuestro equipo te ayudará con todo el proceso de adopción y responderá todas tus preguntas.
             </p>
             <div className="flex flex-col sm:flex-row gap-4">
-              <Button size="lg" onClick={handleAdopt}>
-                Iniciar Proceso de Adopción
-              </Button>
+              <Button size="lg" className="h-auto min-h-11 whitespace-normal" asChild><a href={dogWhatsAppUrl(dog.name)} target="_blank" rel="noopener noreferrer">Iniciar Proceso de Adopción por WhatsApp</a></Button>
               <Button size="lg" variant="outline" asChild>
                 <Link to="/">Ver Más Perritos</Link>
               </Button>
             </div>
           </CardContent>
         </Card>
+        {related.length > 0 && <section className="mt-12"><h2 className="mb-6 text-2xl font-bold">Otros perritos que buscan hogar</h2><div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">{related.map((item) => <DogCard dog={item} key={item.id} />)}</div></section>}
+        {relatedError && <div className="mt-8 text-center"><p>No pudimos cargar otros perritos.</p><Button variant="outline" onClick={() => retryRelated()}>Reintentar recomendaciones</Button></div>}
       </main>
     </div>
   );
