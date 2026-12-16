@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/contexts/AuthContext";
+import { useAuth } from "@/contexts/auth-context";
 import { DogCard } from "@/components/DogCard";
 import { Button } from "@/components/ui/button";
 import { Heart, Sparkles, Shield, LogIn, Instagram, Facebook, MessageCircle, Clock } from "lucide-react";
