@@ -30,11 +30,14 @@
           "properties": {
             "status": {
               "type": "string",
+              "maxLength": 30,
               "description": "Filter by status, e.g. 'disponible' or 'adoptado'."
             },
             "search": {
               "type": "string",
-              "description": "Text to match against name or breed."
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "Literal text to match against name or breed."
             },
             "limit": {
               "type": "integer",
