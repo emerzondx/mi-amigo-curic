@@ -8,6 +8,13 @@
       "when": 1797454331755,
       "tag": "0000_dog_health_and_age_filters",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797503671699,
+      "tag": "0001_restrict_role_checks_to_current_user",
+      "breakpoints": true
     }
   ]
 }

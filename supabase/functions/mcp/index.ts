@@ -58,14 +58,29 @@ function supabaseForUser(ctx) {
   });
 }
 
+// src/lib/mcp/dog-search.ts
+function escapeLikePattern(value) {
+  return value.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_");
+}
+function mergeDogSearchResults(nameMatches, breedMatches, limit) {
+  const uniqueDogs = /* @__PURE__ */ new Map();
+  for (const dog of [...nameMatches, ...breedMatches]) {
+    if (!uniqueDogs.has(dog.id)) uniqueDogs.set(dog.id, dog);
+  }
+  return [...uniqueDogs.values()].sort((a, b) => {
+    const dateDifference = Date.parse(b.created_at ?? "") - Date.parse(a.created_at ?? "");
+    return (Number.isNaN(dateDifference) ? 0 : dateDifference) || a.id.localeCompare(b.id);
+  }).slice(0, limit);
+}
+
 // src/lib/mcp/tools/list-dogs.ts
 var list_dogs_default = defineTool({
   name: "list_dogs",
   title: "Listar perritos",
   description: "List dogs in the shelter, optionally filtered by adoption status or a name/breed search.",
   inputSchema: {
-    status: z.string().trim().optional().describe("Filter by status, e.g. 'disponible' or 'adoptado'."),
-    search: z.string().trim().optional().describe("Text to match against name or breed."),
+    status: z.string().trim().max(30).optional().describe("Filter by status, e.g. 'disponible' or 'adoptado'."),
+    search: z.string().trim().min(1).max(100).optional().describe("Literal text to match against name or breed."),
     limit: z.number().int().min(1).max(100).default(25).describe("Maximum number of dogs to return.")
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
@@ -74,14 +89,30 @@ var list_dogs_default = defineTool({
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
     }
     const supabase = supabaseForUser(ctx);
-    let query = supabase.from("dogs").select("*").order("created_at", { ascending: false }).limit(limit ?? 25);
-    if (status) query = query.eq("status", status);
-    if (search) query = query.or(`name.ilike.%${search}%,breed.ilike.%${search}%`);
-    const { data, error } = await query;
-    if (error) return { content: [{ type: "text", text: error.message }], isError: true };
+    const resultLimit = limit ?? 25;
+    const makeQuery = () => {
+      let query = supabase.from("dogs").select("*").order("created_at", { ascending: false }).order("id").limit(resultLimit);
+      if (status) query = query.eq("status", status);
+      return query;
+    };
+    let dogs;
+    if (search) {
+      const pattern = `%${escapeLikePattern(search)}%`;
+      const [nameResult, breedResult] = await Promise.all([
+        makeQuery().ilike("name", pattern),
+        makeQuery().ilike("breed", pattern)
+      ]);
+      const error = nameResult.error ?? breedResult.error;
+      if (error) return { content: [{ type: "text", text: error.message }], isError: true };
+      dogs = mergeDogSearchResults(nameResult.data ?? [], breedResult.data ?? [], resultLimit);
+    } else {
+      const { data, error } = await makeQuery();
+      if (error) return { content: [{ type: "text", text: error.message }], isError: true };
+      dogs = data ?? [];
+    }
     return {
-      content: [{ type: "text", text: JSON.stringify(data ?? []) }],
-      structuredContent: { dogs: data ?? [] }
+      content: [{ type: "text", text: JSON.stringify(dogs) }],
+      structuredContent: { dogs }
     };
   }
 });

@@ -55,9 +55,6 @@ const handler = async (req: Request): Promise<Response> => {
       );
     }
 
-    // Log the adoption request (email functionality can be added later)
-    console.log("Adoption info request received:", { name, email, shelterAddress });
-
     return new Response(
       JSON.stringify({ 
         success: true,
